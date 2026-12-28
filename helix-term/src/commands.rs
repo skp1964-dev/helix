@@ -46,7 +46,7 @@ use helix_core::{
 };
 use helix_view::{
     document::{FormatterError, Mode, SCRATCH_BUFFER_NAME},
-    editor::{Action, Motion},
+    editor::{Action, ConfigEvent, Motion},
     expansion,
     info::Info,
     input::KeyEvent,
@@ -56,6 +56,7 @@ use helix_view::{
     view::{Jump, View},
     Document, DocumentId, Editor, ViewId,
 };
+use helix_view::annotations::diagnostics::{DiagnosticFilter, InlineDiagnosticsConfig};
 
 use anyhow::{anyhow, bail, ensure, Context as _};
 use arc_swap::access::DynAccess;
@@ -456,6 +457,7 @@ impl MappableCommand {
         goto_last_diag, "Goto last diagnostic",
         goto_next_diag, "Goto next diagnostic",
         goto_prev_diag, "Goto previous diagnostic",
+        toggle_inline_diagnostics, "Toggle inline diagnostics",
         goto_next_change, "Goto next change",
         goto_prev_change, "Goto previous change",
         goto_first_change, "Goto first change",
@@ -4231,6 +4233,45 @@ fn goto_prev_diag(cx: &mut Context) {
             .immediately_show_diagnostic(doc, view.id);
     };
     cx.editor.apply_motion(motion)
+}
+
+/// Toggles inline display of LSP diagnostics (errors, warnings, info) on and off.
+///
+/// When disabled, all inline diagnostic text, arrows, and markers are hidden.
+/// When re-enabled, the previously active inline diagnostics configuration is
+/// restored (so the user's preferred severity/level settings are preserved).
+fn toggle_inline_diagnostics(cx: &mut Context) {
+    let new_config = {
+        let current = cx.editor.config();
+        let mut cfg = (*current).clone();
+
+        if cfg.inline_diagnostics.disabled() {
+            // Turn on: restore the previously saved config, or fall back to defaults.
+            if let Some(saved) = cx.editor.saved_inline_diagnostics.clone() {
+                cfg.inline_diagnostics = saved;
+            } else {
+                cfg.inline_diagnostics = InlineDiagnosticsConfig::default();
+            }
+            if let Some(saved_eol) = cx.editor.saved_end_of_line_diagnostics {
+                cfg.end_of_line_diagnostics = saved_eol;
+            }
+        } else {
+            // Turn off: save the current config, then hide everything inline.
+            cx.editor.saved_inline_diagnostics = Some(cfg.inline_diagnostics.clone());
+            cx.editor.saved_end_of_line_diagnostics =
+                Some(cfg.end_of_line_diagnostics);
+            cfg.inline_diagnostics.cursor_line = DiagnosticFilter::Disable;
+            cfg.inline_diagnostics.other_lines = DiagnosticFilter::Disable;
+            cfg.end_of_line_diagnostics = DiagnosticFilter::Disable;
+        }
+        cfg
+    };
+
+    let _ = cx
+        .editor
+        .config_events
+        .0
+        .send(ConfigEvent::Update(Box::new(new_config)));
 }
 
 fn goto_first_change(cx: &mut Context) {

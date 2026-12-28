@@ -20,6 +20,12 @@ Updated languages and queries:
 Packaging:
 -->
 
+# 25.07.2 (2026-12-29)
+
+## Features
+
+* Add `:toggle-inline-diagnostics` command (bound to `z i` in normal mode and `Z i` in sticky View mode) to show/hide inline LSP diagnostics text, arrows, and markers. The previous configuration is saved and restored when toggling back on.
+
 # 25.07.1 (2025-07-18)
 
 This is a patch release which lowers the GLIBC requirements of the release artifacts published to GitHub ([#13983](https://github.com/helix-editor/helix/pull/13983))

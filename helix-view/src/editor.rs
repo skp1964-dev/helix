@@ -1289,6 +1289,12 @@ pub struct Editor {
     pub autoinfo: Option<Info>,
 
     pub config: Arc<dyn DynAccess<Config>>,
+    /// Saved inline diagnostics config, used to restore the previous
+    /// enabled state when toggling inline diagnostics back on.
+    pub saved_inline_diagnostics: Option<InlineDiagnosticsConfig>,
+    /// Saved end-of-line diagnostics filter, used to restore the previous
+    /// enabled state when toggling inline diagnostics back on.
+    pub saved_end_of_line_diagnostics: Option<DiagnosticFilter>,
     pub auto_pairs: Option<AutoPairs>,
 
     pub idle_timer: Pin<Box<Sleep>>,
@@ -1438,6 +1444,8 @@ impl Editor {
             auto_pairs,
             exit_code: 0,
             config_events: unbounded_channel(),
+            saved_inline_diagnostics: None,
+            saved_end_of_line_diagnostics: None,
             needs_redraw: false,
             handlers,
             mouse_down_range: None,
